@@ -73,7 +73,7 @@ addEventListener('message',async e=>{
    else if(started&&!b&&!document.querySelector('#loading:not(.done)'))emit('play');
  });
  observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
- try{await import('./player.js')}catch{emit('error')}
+ try{await import('./player.js?v=2')}catch{emit('error')}
 });
 emit("ready");
 </script></html>

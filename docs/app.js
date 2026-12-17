@@ -128,7 +128,7 @@ function openEngine() {
   frameEl = el('iframe');
   frameEl.title = 'VPyLab 3D 실행 결과';
   frameEl.sandbox = 'allow-scripts';
-  frameEl.src = './stage.html';
+  frameEl.src = './stage.html?v=2';
   $('stage').append(frameEl);
   if (sample === 0 && version === 0) {
     const preview = el('img');

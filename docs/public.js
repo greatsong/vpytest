@@ -22,7 +22,7 @@ function setupRoom() {
   };
 }
 async function openPublicBank() {
-  const response = await fetch('./bank.json?v=4');
+  const response = await fetch('./bank.json?v=5');
   if (!response.ok) throw Error('문제집');
   libraryData = await response.json();
   return {

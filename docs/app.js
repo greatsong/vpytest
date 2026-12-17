@@ -949,7 +949,14 @@ async function boot() {
   $('samples').add(custom);
   for (const [i, x] of examples.entries())
     $('samples').add(new Option((x.path ? 'VPyLab · ' : '') + x.name, i));
+  const requested = !room.student && new URLSearchParams(location.search).get('q');
+  const exercise = requested && bank.find((q) => q.id === requested.toUpperCase());
+  if (exercise) {
+    chosenLevel = exercise.level;
+    return begin(exercise.code, '공개 문제', exercise.name, -1, { q: exercise, draw: false, policy });
+  }
   await pick(0);
-  if (room.student || location.hash === '#bank') $('bankBtn').click();
+  if (room.student || requested || location.hash === '#bank') $('bankBtn').click();
+  if (requested) $('drawInfo').textContent = '해당 번호가 없습니다. 아래에서 문제를 다시 골라 주세요.';
 }
 boot().catch(() => msg('실행기를 열지 못했습니다. 연결을 확인한 뒤 페이지를 새로고침하세요.'));

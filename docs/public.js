@@ -6,6 +6,20 @@ function setupRoom() {
   guide.href = 'https://greatsong.github.io/vpytest-guide/students.html';
   guide.textContent = '학생 문제집 ↗';
   guide.hidden = false;
+  const book = guide.href;
+  room.onExercise = (q, draw, plan) => {
+    guide.href = q ? book + '#' + q.id : book;
+    guide.textContent = q ? '이 문제 보기 ↗' : '학생 문제집 ↗';
+    guide.title = q ? q.id + ' ' + q.name + ' · 학생 문제집' : '학생 문제집';
+    const url = new URL(location.href);
+    if (q && !draw && !plan) {
+      url.searchParams.set('q', q.id);
+      url.hash = '';
+    } else {
+      url.searchParams.delete('q');
+    }
+    if (url.href !== location.href) history.replaceState(null, '', url);
+  };
 }
 async function openPublicBank() {
   const response = await fetch('./bank.json');

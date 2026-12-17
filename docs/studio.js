@@ -1111,6 +1111,7 @@ function sessionStart(assignment) {
   newSession();
   $('samples').options[0].text = '가져온 작품';
   Object.assign(session, assignment || {});
+  room.onExercise?.(session.q, session.draw, session.plan);
   if (session.plan) {
     $('mode').selectedIndex = 1;
     eventLog('교사 확인', session.plan.goal);

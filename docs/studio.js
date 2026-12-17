@@ -113,6 +113,8 @@ function newSession() {
   $('attempts').replaceChildren();
   $('input').value = '';
   $('file').value = '';
+  $('probeList').replaceChildren();
+  $('growth').replaceChildren();
   $('planCode').value = '';
   $('planFollow').value = '';
   $('planGoal').value = '';
@@ -327,7 +329,9 @@ function qPublic(q) {
     q.code,
     '읽기　' + q.read,
     '예측　' + q.test.n + '줄을 ' + q.test.after.trim() + ' 로 바꾸면? ' + q.probe,
+    '관찰　' + q.observe,
     '쓰기　' + q.practice,
+    '검증　' + q.verify,
     [
       '꼬리질문 유형　' + criteria[q.level - 1][0],
       '꼬리질문 예시　' + q.follow,
@@ -408,17 +412,8 @@ function setupTask() {
 function planOptions(q) {
   if (q) {
     return [
-      { item: q.oralTest, target: q.oralTarget, goal: q.exam, probe: q.follow },
-      {
-        ...q.alternative,
-        probe: [
-          '입력값을 다시 원래대로 바꾸면 어떤 변화가 취소될까요?',
-          '조건이 참이 되는 가장 가까운 값은 무엇인가요?',
-          '반복 횟수가 달라져도 같은 규칙을 지키나요?',
-          '어느 호출의 결과만 달라지나요?',
-          '중복값을 포함해 첫 두 번의 비교를 추적해 보세요.',
-        ][q.level - 1],
-      },
+      { item: q.oralTest, target: q.oralTarget, goal: q.exam, probe: q.probes[3] },
+      { ...q.alternative, probe: q.follow },
     ];
   }
   const tuple = oralGoals[sample];
@@ -442,7 +437,7 @@ function planOptions(q) {
 function selectPlan(i) {
   const p = planData.options[i];
   planData.index = i;
-  $('planFollow').value = p.probe;
+  if (!planData.pool) $('planFollow').value = p.probe;
   $('planGoal').value = p.goal;
   $('planLineLabel').textContent = p.item.n + '줄 원본　' + lineAt(p.item.n);
   $('planLine').value = p.item.after;
@@ -511,6 +506,7 @@ function applyProposal() {
   planData.ai = draft;
   resetProposal();
   $('planFollow').value = draft.probe;
+  setPicker(false);
   $('planStatus').textContent = '제안을 적용했습니다. 직접 수정하고 확인한 뒤 확정하세요.';
   $('planFollow').focus();
 }
@@ -577,10 +573,14 @@ async function openPlan(approved) {
     planData.ai = session.plan.ai;
   }
   resetProposal();
+  preparePicker(q?.probes);
   $('planBox').showModal();
 }
 async function confirmPlan() {
   if (lock || guard.paused) return;
+  if ($('planConfirm').disabled) return;
+  const activePlan = planData;
+  if (planData.drawProbe && $('probeSound').checked) primeSound();
   stopProposal();
   const p = planData.options[planData.index],
     n = p.item.n;
@@ -599,13 +599,15 @@ async function confirmPlan() {
     after.includes('\n') ||
     after === lineAt(n) ||
     !goal ||
-    !probe
+    (!probe && !planData.drawProbe && !planData.locked)
   ) {
     $('planNotice').textContent =
       '실험은 원본과 다른 한 줄, 목표는 변경된 코드가 필요합니다. 질문과 목표도 확인하세요.';
     return;
   }
+  const box = $('planBox');
   $('planConfirm').disabled = true;
+  box.inert = true;
   try {
     const checks = await Promise.all([
       post('analyze', { source: changed }),
@@ -615,7 +617,15 @@ async function confirmPlan() {
       $('planNotice').textContent = '실험 또는 목표 코드의 문법을 확인하세요.';
       return;
     }
-    if (!$('planBox').open || guard.paused) return;
+    if (!box.open || guard.paused || activePlan !== planData) return;
+    const swapping =
+      planData.replan && !planData.locked && (planData.drawProbe || probe !== session.plan.probe);
+    if (
+      swapping &&
+      ($('answer').value.trim() || clipURL) &&
+      !confirm('새 질문으로 바꾸면 작성 중인 답변과 녹음이 지워집니다. 바꿀까요?')
+    )
+      return;
     const plan = {
       at: stamp(),
       approved: true,
@@ -623,7 +633,8 @@ async function confirmPlan() {
       allowVoice: !!(session.draw && voice && $('allowVoice').checked),
       index: planData.index,
       item: { ...p.item, old: '', new: '', manual: false, n, after },
-      probe,
+      ...pickProbe(probe),
+      usePreset: after === p.item.after,
       goal,
       target: targetCode,
     };
@@ -643,15 +654,27 @@ async function confirmPlan() {
       item = plan.item;
       target = plan.target;
       targetTask = plan.goal;
-      overrides.push(prompt);
-      promptFor(probe, '교사 재확정 질문');
+      if (swapping) {
+        overrides.push(prompt);
+        eventLog('꼬리질문 교체', prompt + ' → ' + plan.probe);
+        $('answer').value = '';
+        $('count').textContent = '';
+        releaseAudio();
+        selected = 0;
+        draw();
+      }
       $('planBox').close();
       $('teacher').open = false;
-      msg('첫 설명을 유지하고 조건과 목표를 바꿨습니다.');
+      presentProbe();
+      msg(
+        swapping
+          ? '첫 설명을 유지하고 질문을 한 번 바꿨습니다.'
+          : '첫 설명과 질문을 유지하고 조건을 확인했습니다.',
+      );
       return;
     }
-    const { q, draw, drawnAt, policy } = session;
-    const secure = room.student && draw && $('secureExam').checked;
+    const { q, draw: examDraw, drawnAt, policy } = session;
+    const secure = room.student && examDraw && $('secureExam').checked;
     if (secure) {
       try {
         await guard.enter($('windowed').checked);
@@ -662,7 +685,7 @@ async function confirmPlan() {
         return;
       }
     }
-    const assignment = { q, draw, drawnAt, policy, plan };
+    const assignment = { q, draw: examDraw, drawnAt, policy, plan };
     $('planBox').close();
     $('mode').selectedIndex = 1;
     await begin(source, owner, $('title').textContent, sample, assignment);
@@ -671,7 +694,7 @@ async function confirmPlan() {
       $('mode').selectedIndex = 0;
       return;
     }
-    if (room.student && draw) {
+    if (room.student && examDraw) {
       document.body.classList.add('submitting');
       if (secure) guard.start();
       else eventLog('교사 확인', '평가 모드 제한 해제 상태로 시작');
@@ -679,6 +702,7 @@ async function confirmPlan() {
   } catch {
     $('planNotice').textContent = '문법을 확인할 수 없습니다. 실행기 연결을 확인하세요.';
   } finally {
+    box.inert = false;
     $('planConfirm').disabled = false;
   }
 }
@@ -738,11 +762,41 @@ function report() {
     const tile = el('section');
     tile.append(el('h3', name + (canGrade ? '　' + (i === 0 ? '10점' : '20점') : '')));
     if (session.level) tile.append(el('b', 'L' + session.level + ' · ' + criteria[session.level - 1][i]));
+    if (canGrade)
+      tile.append(
+        el(
+          'p',
+          i === 0
+            ? '첫 예측이 틀렸어도 어느 줄을 근거로 설명을 바로잡았는지 확인하세요.'
+            : '수정한 코드가 새 입력에서도 목표를 만족하는지, 학생이 직접 검증한 근거를 확인하세요.',
+        ),
+      );
     for (const j of i === 0 ? [0, 1, 2] : [3, 4]) {
       tile.append(
         el('h4', ['근거 줄과 설명', '실행 전 예측', '결과 해석', '직접 고친 코드', '검증과 설명'][j]),
         el('pre', evidence[j]),
       );
+    }
+    if (i === 0 && oral && !room.student && session.q && session.plan?.selection?.index >= 0) {
+      const guide = el('details');
+      const question = turns[1].q,
+        id = session.q.id;
+      guide.append(el('summary', '꼬리질문 · 판단 근거 예시'));
+      guide.ontoggle = async () => {
+        if (!guide.open || guide.childElementCount > 1) return;
+        const note = el('p', '확인 중…');
+        guide.append(note);
+        try {
+          const data = await post('teacher', { id, draw: false });
+          const key = data.checks[data.probes.indexOf(question)];
+          note.textContent = key
+            ? key + '  ·  표현이 달라도 코드와 근거가 맞는지 살펴보세요.'
+            : '교사가 직접 정한 질문입니다. 학생의 설명과 코드를 대조하세요.';
+        } catch {
+          note.textContent = '지금은 예시를 불러올 수 없습니다. 원본과 학생의 근거를 비교하세요.';
+        }
+      };
+      tile.append(guide);
     }
     if (canGrade) {
       const grade = session.grades[i],
@@ -841,6 +895,8 @@ function summaryText() {
   if (session.plan)
     lines.push(
       '교사 확정　' + session.plan.at,
+      '꼬리질문　' + (session.plan.selection?.draw ? '추첨' : '교사 선택') + ' · ' + session.plan.probe,
+      '질문 교체　' + (session.plan.previousProbe?.text || '없음'),
       '실험 조건　' + session.plan.item.after,
       '확정 목표　' + session.plan.goal,
     );
@@ -919,6 +975,10 @@ function setupStudio(data) {
   );
   $('rubricSetup').onclick = () => $('weightsBox').showModal();
   $('replan').onclick = openPlan;
+  $('swapProbe').onclick = openPlan;
+  $('probeDirect').onclick = () => setPicker(false);
+  $('probeDraw').onclick = () => setPicker(true);
+  $('planFollow').addEventListener('input', () => setPicker(false));
   $('randomPlan').onclick = () => {
     const i = randomIndex(planData.options.length);
     $('planList').children[i].click();
@@ -1012,7 +1072,8 @@ function studioPhase() {
     }),
   );
   $('mode').disabled = lock || phase !== 0 || !!q || !!session.plan;
-  show('extra', phase === 4 && !session.plan);
+  show('extra', phase === 4 && !session.plan && (!q || !goal));
+  $('extra').textContent = q ? '다른 입력으로 한 번 더 검증' : '새 조건으로 한 번 더 수정';
   show('replan', oral && phase === 1 && !!session.plan);
   show('topicBox', phase === 0 && items.length > 0 && !q && !session.plan);
   show('helper', !oral && phase < 5);
@@ -1057,11 +1118,18 @@ function studioPhase() {
       $('suggestions').append(b);
     });
   }
-  if (phase === 1 && session.plan) promptFor(session.plan.probe, '교사 확정 질문');
-  if (phase === 2 && q)
+  const planned = phase === 1 && !!session.plan;
+  for (const id of ['custom', 'override', 'suggestions']) show(id, !planned);
+  show('probeTools', planned);
+  if (planned) presentProbe();
+  else if (phase === 1 && q) practiceFollow(q);
+  growthStep(q, oral);
+  if (phase === 2 && q) {
+    const preset = !session.plan || session.plan.usePreset;
     promptFor(
-      session.plan ? '확정한 한 줄을 바꾸면 어떤 결과가 나올까요? 중간값도 함께 설명하세요.' : q.probe,
+      preset ? q.probe : '교사가 바꾼 한 줄에서 처음 달라지는 값과 마지막 실행 결과를 연결해 예측하세요.',
     );
+  }
   if (phase === 0 && q && !oral) {
     $('detail').textContent +=
       '\n' +
@@ -1076,7 +1144,7 @@ function studioPhase() {
       '왼쪽은 목표 장면입니다. 내 수정에서 코드를 작성하고 실행하세요. 풀이가 달라도 됩니다.';
   if (phase === 5)
     promptFor(
-      oral ? '근거를 검토하고 교사가 최종 판단합니다.' : '예측과 관찰을 비교해 보세요.',
+      oral ? '근거를 검토하고 교사가 최종 판단합니다.' : '내 설명이 어떻게 달라졌나요?',
       oral ? '구술 마침' : '연습 마침',
     );
   const badge = $('round');
@@ -1098,9 +1166,11 @@ async function askProbe() {
   const n = split(latest()).findIndex((l, i) => l !== lineAt(i + 1)) + 1;
   const q = runs.at(-1).state.includes('오류')
     ? '오류 메시지에서 어떤 단서를 찾았나요? 다음에 한 곳만 고친다면 어디인가요?'
-    : '수정본 ' +
-      n +
-      '줄의 변화가 목표에 어떻게 기여하나요? 이 줄의 효과를 확인할 다른 입력도 제안해 보세요.';
+    : session.q && !session.plan && !goal
+      ? session.q.verify
+      : '수정본 ' +
+        n +
+        '줄의 변화가 목표에 어떻게 기여하나요? 이 줄의 효과를 확인할 다른 입력도 제안해 보세요.';
   session.probe = { q, run: runs.length, at: stamp(), base: prompt };
   show('reflect', false);
   $('detail').textContent = '첫 과제　' + prompt + '\n\n' + q;
@@ -1122,4 +1192,256 @@ function sessionStart(assignment) {
     target = session.plan.target;
     targetTask = session.plan.goal;
   }
+}
+
+const probeKinds = ['근거 찾기', '순서 따라가기', '조건 바꾸기', '오류 찾기', '다른 상황에 적용'];
+function preparePicker(pool) {
+  const prior = planData.replan ? session.plan : null;
+  planData.pool = pool || [];
+  planData.locked = !!prior?.swapUsed;
+  show('probePicker', !!pool && !planData.locked);
+  show('probeEdit', !planData.locked);
+  if (planData.locked) show('oralAssist', false);
+  $('probeLimit').textContent = planData.locked
+    ? '질문 교체를 마쳤습니다. 실험 조건과 쓰기 목표만 조정할 수 있습니다.'
+    : prior
+      ? '다른 질문을 확정하면 교체 기회 1회를 사용합니다. 취소하거나 조건만 바꾸면 유지됩니다.'
+      : '학생이 첫 설명을 마치면 질문이 나옵니다. 답변 제출 전 교사가 한 번 바꿀 수 있습니다.';
+  $('probeRule').textContent = prior
+    ? '확정하면 현재 질문을 제외하고 다시 뽑습니다.'
+    : '첫 설명을 보낸 뒤 다섯 질문 중 하나를 같은 확률로 공개합니다.';
+  $('probeList').replaceChildren(
+    ...planData.pool.map((text, i) => {
+      const b = el('button');
+      b.append(
+        el('b', i + 1 + ' · ' + probeKinds[i] + (prior?.probe === text ? '　현재 질문' : '')),
+        el('span', text),
+      );
+      b.onclick = () => {
+        $('planFollow').value = text;
+        $('planFollow').dispatchEvent(new Event('input'));
+        $('probeMenu').open = false;
+        $('planFollow').focus();
+      };
+      return b;
+    }),
+  );
+  $('probeMenu').querySelector('summary').textContent = '질문 ' + planData.pool.length + '개 보기';
+  setPicker(false);
+}
+function setPicker(draw) {
+  planData.drawProbe = draw && !planData.locked && planData.pool.length > 0;
+  show('probePrefs', planData.drawProbe);
+  show('probeEdit', !planData.drawProbe && !planData.locked);
+  show('probeMenu', !planData.drawProbe);
+  $('probeDirect').setAttribute('aria-pressed', String(!planData.drawProbe));
+  $('probeDraw').setAttribute('aria-pressed', String(planData.drawProbe));
+  Array.from($('probeList').children).forEach((b, i) =>
+    b.setAttribute('aria-pressed', String($('planFollow').value.trim() === planData.pool[i])),
+  );
+}
+function pickProbe(text) {
+  const prior = planData.replan ? session.plan : null;
+  const pool = planData.pool;
+  const candidates = pool.filter((s) => s !== prior?.probe);
+  const draw = planData.drawProbe;
+  const probe = planData.locked ? prior.probe : draw ? candidates[randomIndex(candidates.length)] : text;
+  if (prior && prior.probe === probe)
+    return {
+      probe,
+      selection: prior.selection,
+      swapUsed: prior.swapUsed,
+      previousProbe: prior.previousProbe,
+    };
+  const index = pool.indexOf(probe);
+  const selection = {
+    draw,
+    index,
+    kind: probeKinds[index] || '직접 작성',
+    seconds: Number($('probeDuration').value),
+    sound: $('probeSound').checked,
+    excluded: prior?.selection?.index ?? -1,
+  };
+  return {
+    probe,
+    selection,
+    swapUsed: !!prior,
+    previousProbe: prior ? { text: prior.probe, selection: prior.selection } : null,
+  };
+}
+
+let toneContext;
+function primeSound() {
+  try {
+    toneContext ??= new AudioContext();
+    if (toneContext.state !== 'running') toneContext.resume().catch(() => {});
+  } catch {
+    /* Audio may be unavailable on a classroom device. */
+  }
+}
+function tickTone(i, final) {
+  const ctx = toneContext;
+  if (ctx?.state !== 'running') return;
+  const t = ctx.currentTime,
+    length = final ? 0.24 : 0.055;
+  const tone = ctx.createOscillator(),
+    volume = ctx.createGain();
+  tone.frequency.value = final ? 988 : [392, 494, 587, 659, 784][i];
+  volume.gain.setValueAtTime(0.001, t);
+  volume.gain.exponentialRampToValueAtTime(0.045, t + 0.007);
+  volume.gain.exponentialRampToValueAtTime(0.001, t + length);
+  tone.connect(volume).connect(ctx.destination);
+  tone.start(t);
+  tone.stop(t + length);
+}
+function presentProbe() {
+  const plan = session.plan,
+    pick = plan.selection;
+  const label =
+    (pick?.draw ? '무작위 추첨' : '교사 선택') +
+    (pick?.index >= 0 ? ' · ' + (pick.index + 1) + ' ' + pick.kind : '') +
+    (plan.swapUsed ? ' · 교체 완료' : '');
+  show('swapProbe', !plan.swapUsed);
+  $('swapNote').textContent = plan.swapUsed
+    ? '교사가 질문을 한 번 바꿨습니다.'
+    : '제출 전 한 번만 바꿀 수 있어요.';
+  const reveal = () => promptFor(plan.probe, label);
+  if (!pick?.draw || pick.shown) return reveal();
+  pick.shown = true;
+  promptFor('잠시 후 질문이 열립니다.', '꼬리질문 추첨 중');
+  const dialog = $('drawReveal'),
+    strip = $('drawStrip');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  strip.replaceChildren(
+    ...probeKinds.map((_, i) => el('span', i === pick.excluded ? '–' : '0' + (i + 1))),
+  );
+  const path = probeKinds.map((_, i) => i).filter((i) => i !== pick.excluded);
+  const count = pick.seconds * 5 + 5,
+    duration = pick.seconds * 1000;
+  const start = performance.now();
+  let timer,
+    finished = false;
+  function finish() {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    if (dialog.open) dialog.close();
+    if (session.plan === plan && phase === 1) reveal();
+  }
+  function step(n) {
+    if (finished || !dialog.open || guard.paused || session.plan !== plan) return finish();
+    const final = n === count;
+    const i = path[(path.indexOf(pick.index) + path.length * count + n - count) % path.length];
+    if (!reduced || final) {
+      Array.from(strip.children).forEach((node, j) => node.classList.toggle('picked', j === i));
+      $('drawFace').textContent = i + 1 + ' · ' + probeKinds[i];
+      if (pick.sound) tickTone(i, final);
+    }
+    if (final) {
+      timer = setTimeout(finish, 380);
+      return;
+    }
+    const u = (n + 1) / count;
+    timer = setTimeout(
+      () => step(n + 1),
+      Math.max(30, start + duration * (0.55 * u + 0.45 * u ** 3) - performance.now()),
+    );
+  }
+  $('drawFace').textContent = '질문을 뽑고 있어요';
+  $('skipDraw').onclick = finish;
+  dialog.oncancel = finish;
+  dialog.onclose = finish;
+  dialog.showModal();
+  step(reduced ? count : 0);
+}
+
+function practiceFollow(q) {
+  const first = turns[0],
+    code = lineAt(first.line).trim();
+  const hesitant = /모르|몰라|글쎄|어려워|헷갈/.test(first.a);
+  const evidence = /[0-9]|[<>=+*/%]|때문|이면|라서|므로|따라/.test(first.a);
+  const next = hesitant
+    ? first.line + '줄에서 값 하나를 짚으세요. ' + q.hint + ' 어떤 값부터 확인했나요?'
+    : evidence
+      ? q.trace
+      : q.follow;
+  promptFor(next, hesitant ? '작은 단서부터' : evidence ? '실행 순서 추적' : '코드에서 근거 찾기');
+  $('detail').textContent = '내가 고른 ' + first.line + '줄　' + code + '\n처음 설명　' + first.a;
+}
+function growthStep(q, oral) {
+  show('skillFocus', !!q && phase < 5);
+  show('growth', !!q && !oral && phase === 5);
+  if (!q) return;
+  const skills = [
+    '값이 전달되는 순서',
+    '조건의 경계',
+    '반복마다 달라지는 값',
+    '입력과 반환값의 관계',
+    q.id <= 'L5-04' ? '한 회전에서 확정되는 위치' : '번호와 값의 차이',
+  ];
+  $('skillFocus').textContent =
+    [
+      '오늘의 도전 · ' + skills[q.level - 1] + ' 설명하기',
+      '첫 설명에서 한 걸음 더 나아가기',
+      '실행하기 전에 결과와 이유 남기기',
+      '생각을 고쳤다면 그 단서를 말해 주세요.',
+      '목표를 구현하고 다른 입력으로 검증하기',
+    ][phase] || '';
+  if (phase === 3)
+    promptFor(
+      session.plan && !session.plan.usePreset
+        ? '예측과 실제 결과를 비교하세요. 차이를 확인한 코드 줄과 중간값을 설명하세요.'
+        : q.observe,
+      '예측과 관찰 비교',
+    );
+  if (!oral && phase < 3) $('clue').textContent = q.hint;
+  if (phase === 4 && !goal)
+    $('answer').placeholder = '어느 줄을 왜 바꿨나요? 다른 입력에서도 맞는지 어떻게 확인했나요?';
+  if (phase !== 5 || oral) return;
+  const box = $('growth');
+  const check = el('details');
+  check.append(el('summary', '내가 먼저 풀고 해설 확인하기'), el('p', q.debrief));
+  const practiceIndex = [q.follow, q.trace].indexOf(turns[1].q);
+  if (practiceIndex >= 0)
+    check.append(
+      el('strong', '처음 꼬리질문 돌아보기'),
+      el('p', turns[1].q),
+      el('p', '내 답 · ' + turns[1].a),
+      el('p', '설명의 한 예 · ' + q.practiceKeys[practiceIndex]),
+    );
+  box.replaceChildren(
+    el('strong', '내 코드, 다른 입력에서도 될까?'),
+    el('p', q.verify),
+    check,
+    el('hr'),
+    el('strong', '이제 내가 할 수 있는 것'),
+  );
+  const marks = [
+    '근거가 되는 줄을 짚고 설명할 수 있다.',
+    '예측과 실행을 대조해 내 생각을 유지하거나 고친 이유를 말할 수 있다.',
+    '내 풀이가 틀렸다면 그 차이가 드러날 입력을 만들 수 있다.',
+  ];
+  const next = el('p');
+  const boxes = marks.map((text) => {
+    const line = el('label'),
+      mark = el('input');
+    mark.type = 'checkbox';
+    line.append(mark, el('span', text));
+    box.append(line);
+    return mark;
+  });
+  function advise() {
+    const i = boxes.findIndex((x) => !x.checked);
+    next.textContent =
+      i === -1
+        ? '다음 도전 · 친구가 만든 다른 풀이와 내 풀이를 구별할 입력을 찾아보세요.'
+        : [
+            '다음 연습 · ' + q.hint,
+            '다음 연습 · 내 예측과 관찰에서 숫자나 색 하나를 골라 그 차이를 만든 줄을 찾으세요.',
+            '다음 연습 · 위의 새 입력을 넣고 실행하기 전에 결과부터 적어 보세요.',
+          ][i];
+  }
+  boxes.forEach((x) => (x.onchange = advise));
+  box.append(next, el('small', '혼자 돌아보는 항목입니다. 점수에 반영되지 않습니다.'));
+  advise();
 }

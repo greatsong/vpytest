@@ -290,7 +290,9 @@ function draw() {
   if (edit) {
     if (!goal && !session.probe)
       $('detail').textContent =
-        '고친 부분을 실행하고, 목표와 비교해 설명하세요. 예상과 다르면 다시 시도해도 됩니다.';
+        session.q && !session.plan
+          ? '실행하고 목표와 비교하세요. 한 번 더 확인할 과제 · ' + session.q.verify
+          : '수정한 부분이 목표에 어떤 영향을 주었나요? 다른 입력에서도 확인하세요.';
     return;
   }
   if (version === 3 && phase !== 5) {
@@ -373,17 +375,18 @@ function initExperiment() {
   choice = '';
   $('choices').replaceChildren();
   $('detail').textContent = '';
-  const options = {
-    색깔: ['색이 달라짐', '그대로', '다른 변화'],
-    크기: ['커짐', '작아짐', '그대로'],
-    소리:
-      item?.concept === '지속 시간'
-        ? ['길어짐', '짧아짐', '같은 길이']
-        : ['높아짐', '낮아짐', '같은 높이'],
-    '운동 속도': ['빨라짐', '느려짐', '그대로'],
-    위치: ['양의 방향', '음의 방향', '같은 위치'],
-    운동: ['방향이 바뀜', '이동 거리만 바뀜', '변화 없음'],
-  }[item?.kind] || ['달라짐', '그대로'];
+  const options = (session.plan && !session.plan.usePreset ? null : session.q?.options) ||
+    {
+      색깔: ['색이 달라짐', '그대로', '다른 변화'],
+      크기: ['커짐', '작아짐', '그대로'],
+      소리:
+        item?.concept === '지속 시간'
+          ? ['길어짐', '짧아짐', '같은 길이']
+          : ['높아짐', '낮아짐', '같은 높이'],
+      '운동 속도': ['빨라짐', '느려짐', '그대로'],
+      위치: ['양의 방향', '음의 방향', '같은 위치'],
+      운동: ['방향이 바뀜', '이동 거리만 바뀜', '변화 없음'],
+    }[item?.kind] || ['달라짐', '그대로'];
   for (const opt of [...options, '직접 설명']) {
     const b = el('button', opt);
     b.onclick = () => {
@@ -421,9 +424,11 @@ function initExperiment() {
     slider.min = String(Math.min(old, next));
     slider.max = String(Math.max(old, next));
     slider.step = String(
-      item.concept === 'rate' || item.concept === '주파수'
+      session.q?.level === 3
         ? 1
-        : Math.max(0.00001, Math.abs(next - old) / 10),
+        : item.concept === 'rate' || item.concept === '주파수'
+          ? 1
+          : Math.max(0.00001, Math.abs(next - old) / 10),
     );
     slider.value = String(next);
     slider.oninput = () => setChange(Number(Number(slider.value).toFixed(6)));
@@ -605,7 +610,8 @@ function busy(flag) {
 }
 async function send(extra = false) {
   const a = $('answer').value.trim();
-  if (lock || guard.paused) return;
+  if (lock || guard.paused || $('drawReveal').open) return;
+  if (phase === 0 && session.plan?.selection?.draw && session.plan.selection.sound) primeSound();
   if (phase === 0 && $('status').textContent === '눌러서 재생')
     return msg('장면을 눌러 소리와 함께 실행하세요.');
   if (!a) return msg('생각을 한 문장으로 적거나 말로 답해 주세요.');
@@ -665,9 +671,15 @@ async function send(extra = false) {
   turns.push(t);
   selected = 0;
   if (extra) {
-    goal = '같은 결과를 다른 코드로 구현하거나 조건을 하나 더 바꾸어 보세요.';
+    goal = session.q
+      ? '방금 수정한 코드로 확인하세요. ' + session.q.verify
+      : '같은 결과를 다른 코드로 구현하거나 조건을 하나 더 바꾸어 보세요.';
     render();
-    msg('새로운 조건을 정하고 코드를 한 번 더 바꿔 보세요.');
+    msg(
+      session.q
+        ? '새 입력으로 바꾸고 실행한 뒤 결과와 근거를 적으세요.'
+        : '새로운 조건을 정하고 코드를 한 번 더 바꿔 보세요.',
+    );
     return;
   }
   phase++;
@@ -814,6 +826,7 @@ $('resetView').onclick = openEngine;
 $('send').onclick = () => send();
 $('extra').onclick = () => send(true);
 $('override').onclick = () => {
+  if (phase === 1 && session.plan) return;
   const s = $('custom').value.trim();
   if (!s) return msg('교사가 바꿀 질문을 입력하세요.');
   overrides.push(prompt);

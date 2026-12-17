@@ -78,12 +78,12 @@ function follow(item, turn) {
     key = item?.concept || '이 코드',
     n = turn.line;
   let branch =
-    a.length < 12
+    !n || /모르|몰라|글쎄|어려워/.test(a)
       ? 'locate'
       : /때문|할 때|따라|만큼|에서|그래서|하면|마다/.test(a)
         ? 'contrast'
         : 'trace';
-  if (/모르|몰라|글쎄/.test(a)) branch = 'locate';
+
   const branchText = {
     locate: n
       ? n + '번째 줄에서 방금 설명과 관련 있는 이름이나 값 하나를 짚어 그 역할을 말해 주세요.'

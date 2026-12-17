@@ -7,12 +7,12 @@
 <meta name="description" content="VPyTest에서 파이썬 코드를 읽고 3D 실행 결과를 예측하세요. 5개 레벨의 공개 문제 50개와 교사 구술, 채점을 지원합니다.">
 <link rel="icon" type="image/png" href="./planet.png"><title>VPyTest · VPyLab 사고력 평가</title>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <link rel="stylesheet" href="./style.css" />
-    <script defer src="./questions.js"></script>
-    <script defer src="./public.js?v=3"></script>
+    <link rel="stylesheet" href="./style.css?v=4" />
+    <script defer src="./questions.js?v=4"></script>
+    <script defer src="./public.js?v=4"></script>
     <script defer src="./guard.js"></script>
-    <script defer src="./studio.js?v=3"></script>
-    <script defer src="./app.js?v=3"></script>
+    <script defer src="./studio.js?v=4"></script>
+    <script defer src="./app.js?v=4"></script>
   </head>
   <body>
     <header>
@@ -139,8 +139,13 @@
             ></textarea
             ><button id="override">질문 바꾸기</button>
           </details>
+          <div id="skillFocus" hidden></div>
           <div id="question" aria-live="polite"></div>
+          <div id="probeTools" hidden>
+            <button id="swapProbe">교사 · 다른 질문으로 교체</button><small id="swapNote"></small>
+          </div>
           <div id="detail"></div>
+          <section id="growth" hidden></section>
           <div id="experiment" hidden>
             <label id="slideLabel" for="slider"></label><input type="range" id="slider" /><textarea
               id="manualLine"
@@ -285,7 +290,33 @@
         <button id="randomPlan" hidden>조건 무작위 선택</button>
       </div>
       <div id="planList"></div>
-      <label for="planFollow">꼬리질문</label><textarea id="planFollow" maxlength="400"></textarea>
+      <section id="probePicker" hidden>
+        <h3>첫 설명 다음에 물어볼 질문</h3>
+        <div class="row" id="probeModes">
+          <button id="probeDirect">직접 선택</button><button id="probeDraw">학생 앞에서 추첨</button>
+        </div>
+        <details id="probeMenu">
+          <summary>질문 5개 보기</summary>
+          <div id="probeList"></div>
+        </details>
+        <div id="probePrefs" hidden>
+          <div class="row">
+            <label for="probeDuration">추첨 시간</label>
+            <select id="probeDuration">
+              <option value="1">1초</option>
+              <option value="3" selected>3초</option>
+              <option value="5">5초</option>
+            </select>
+            <label class="check"><input type="checkbox" id="probeSound" checked />효과음</label>
+          </div>
+          <small id="probeRule"></small>
+        </div>
+      </section>
+      <div id="probeEdit">
+        <label for="planFollow">꼬리질문 · 직접 수정 가능</label
+        ><textarea id="planFollow" maxlength="400"></textarea>
+      </div>
+      <small id="probeLimit"></small>
       <label for="planGoal">쓰기 목표</label><textarea id="planGoal" maxlength="500"></textarea>
       <details>
         <summary>실험할 한 줄과 목표 코드 확인·수정</summary>
@@ -323,6 +354,13 @@
       >
       <p id="planNotice"></p>
       <button id="planConfirm" class="primary wide">교사가 확정하고 구술 시작</button>
+    </dialog>
+    <dialog id="drawReveal" aria-labelledby="drawHeading">
+      <small>VPyTest　 /　 꼬리질문</small>
+      <h2 id="drawHeading">어떤 질문을 만날까요?</h2>
+      <div id="drawStrip" aria-hidden="true"></div>
+      <strong id="drawFace" aria-hidden="true"></strong>
+      <button id="skipDraw">바로 보기</button>
     </dialog>
     <dialog id="reviewBox" aria-labelledby="reviewHeading">
       <div class="row">

@@ -1,0 +1,79 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://greatsong.github.io/vpytest/ 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src https://greatsong.github.io/vpytest/ 'unsafe-inline'; connect-src https://greatsong.github.io/vpytest/ blob: data:; img-src blob: data:; media-src blob: data:; font-src data:; form-action 'none'; base-uri 'none'"><link rel="stylesheet" href="./player.css">
+<style>.vpylab-standalone-start button {font-size:14px;gap:10px}.vpylab-standalone-start-icon{width:48px;height:48px;font-size:18px;background:#7654dc}
+.vpylab-standalone-start{background:#151731}.vpylab-standalone-action{min-height:32px;border-radius:18px}
+#loading.done{transition:none}#console{max-height:38%;padding-right:118px}
+#console.visible:not(:has(.--error,.--warning)){left:10px;bottom:10px;right:auto;width:max-content;max-width:34%;padding:8px 12px;border-radius:9px;background:#0b1221e6;border:1px solid #ffffff20;color:#cffafe}
+@media(max-width:540px){#console.visible:not(:has(.--error,.--warning)){top:6px;bottom:auto;left:6px;max-width:52%;max-height:24%;font-size:10px;padding:3px 5px}}
+</style>
+<div id="vpylab-root"></div>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script>
+const parentOrigin='https://greatsong.github.io';
+let request=0, active=false;
+const emit=event=>parent.postMessage({event,request,detail:event==='error'?document.querySelector('#console .--error')?.innerText.slice(0,550):''},parentOrigin);
+let received=false, started=false, version=0, guarded=false;
+for (const kind of ['copy','cut','paste','dragstart','dragover','drop']) {
+ addEventListener(kind, e=>{
+   if(!guarded)return;
+   e.preventDefault();
+   e.stopImmediatePropagation();
+   if(kind!=='dragover') emit('clipboard');
+ }, true);
+}
+let prepared=null;
+</script><script src="./fast-scene.js"></script><script src="./observe.js"></script><script>
+function replay(auto) {
+ const v=++version;
+ const stop=document.querySelector('#stop-playback');
+ if(stop)stop.click();
+ let tries=0;
+ function run(){
+   if(version!==v)return;
+   const b=document.querySelector('#run-again')||document.querySelector('#vpylab-start');
+   if(b&&!b.disabled){
+     if(auto)b.click();
+     else{
+       const cover=document.createElement('button');
+       cover.id='manual';cover.textContent='▶  소리와 함께 실행';
+       cover.style.cssText='position:absolute;inset:0;z-index:80;background:#13152ac9;color:white;font-size:17px;font-weight:700;cursor:pointer';
+       cover.onclick=()=>{cover.remove();b.click()};
+       document.body.append(cover);
+     }
+   }else if(++tries<300)setTimeout(run,30);else emit('error');
+ }
+ document.getElementById('manual')?.remove();
+ run();
+}
+document.addEventListener('click',e=>{if(e.target.closest('#vpylab-start,#run-again')){active=true;emit('start')}},true);
+addEventListener('message',async e=>{
+ if(e.origin!==parentOrigin||e.source!==parent)return;
+ if(typeof e.data?.guarded==='boolean')guarded=e.data.guarded;
+ if(typeof e.data?.code!=='string')return;
+ request=e.data.request;
+ prepared=e.data.scene ? {code:e.data.code, result:fastScene(e.data.scene)} : null;
+ active=false;
+ if(received){
+   window.__VPYLAB_STANDALONE__.code=e.data.code;
+   replay(e.data.auto);return;
+ }
+ received=true;
+ window.__VPYLAB_STANDALONE__={code:e.data.code,title:"실험"};
+ window.__VPYLAB_ASSETS__={planets:{},images:{},felt:[]};
+ const observer=new MutationObserver(()=>{
+   const b=document.querySelector('#vpylab-start');
+   if(b&&!b.dataset.ready){
+     b.dataset.ready=1;
+     b.lastElementChild.textContent='장면 실행하기';
+     b.addEventListener('click',()=>{started=true});
+     if(e.data.auto)b.click();
+   }
+   if(!active)return;
+   if(document.querySelector('#console .--error'))emit('error');
+   else if(started&&!b&&!document.querySelector('#loading:not(.done)'))emit('play');
+ });
+ observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+ try{await import('./player.js')}catch{emit('error')}
+});
+emit("ready");
+</script></html>

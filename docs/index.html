@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; frame-src 'self'; media-src blob:; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="description" content="VPyTest에서 파이썬 코드를 읽고 3D 실행 결과를 예측하세요. 5개 레벨의 공개 문제 50개와 교사 구술, 채점을 지원합니다.">
+<title>VPyTest · VPyLab 사고력 평가</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="./style.css" />
+    <script defer src="./questions.js"></script>
+    <script defer src="./public.js"></script>
+    <script defer src="./guard.js"></script>
+    <script defer src="./studio.js"></script>
+    <script defer src="./app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <div class="brand">
+          <svg width="35" height="35" viewBox="0 0 40 40" aria-hidden="true">
+            <rect width="40" height="40" rx="11" fill="#111827" />
+            <path d="M9 14l11-6 11 6v12l-11 6-11-6z" fill="#2563eb" />
+            <path d="M9 14l11-6 11 6-11 6z" fill="#93c5fd" />
+            <path d="M20 20l11-6v12l-11 6z" fill="#34d399" />
+            <path
+              d="M9 14l11 6 11-6M20 20v12"
+              fill="none"
+              stroke="#fff"
+              stroke-linejoin="round"
+              stroke-width="1.5"
+            /></svg
+          >VPyTest
+        </div>
+        <span class="sub">VPyLab 사고력 평가 · 웹 공개판</span>
+        <div class="grow"></div>
+        <select id="mode" aria-label="학습 방식">
+          <option>혼자 탐구</option>
+          <option>교사와 구술</option>
+        </select>
+        <a id="deskLink" href="https://greatsong.github.io/vpytest-guide/students.html" target="_blank" rel="noopener" hidden>교사 수신함</a>
+        <button id="info">사용 안내</button>
+      </div>
+    </header>
+    <main id="workspace" class="wrap">
+      <div class="intro">
+        <div>
+          <div class="lessonTag" id="lessonTag"></div>
+          <h1 id="title">고리가 있는 행성</h1>
+          <p id="hint">코드와 장면을 함께 보며 바뀔 모습을 예상해 보세요.</p>
+        </div>
+        <div class="tools">
+          <button id="bankBtn" class="primary">공개 문제 50</button>
+          <select id="samples" aria-label="예제 고르기"></select
+          ><button id="paste">작품 가져오기</button>
+        </div>
+      </div>
+      <div id="round" hidden></div>
+      <div id="examBar" hidden>
+        <b>평가 중</b><span id="guardLabel">전체 화면 유지 · 복사 및 붙여넣기 제한</span
+        ><span id="guardMessage" role="status"></span>
+      </div>
+      <div class="grid">
+        <section class="lab">
+          <div class="bar">
+            <strong>실행 결과</strong>
+            <div class="tabs" id="versions">
+              <button data-version="0">원본</button><button data-version="1" hidden>실험</button
+              ><button data-version="2" hidden>내 수정</button
+              ><button data-version="3" hidden>목표</button>
+            </div>
+            <div class="grow"></div>
+            <button id="halt" hidden>정지</button><span id="status" role="status">준비 중</span
+            ><button class="soft" id="resetView" title="실행기 새로 열기">↻</button>
+          </div>
+          <div class="stage" id="stage"></div>
+          <div id="measures" hidden></div>
+          <div class="bar codebar">
+            <strong id="codeTitle">원본 코드</strong
+            ><small id="marker">줄을 누르면 근거로 표시됩니다.</small>
+            <div class="grow"></div>
+            <button id="copy">복사</button>
+          </div>
+          <div class="code" id="code"></div>
+          <div id="edit" hidden>
+            <input
+              type="text"
+              maxlength="220"
+              placeholder="실행 전 예상 또는 오류를 고칠 방법 (선택)"
+              aria-label="수정할 때 세운 가설"
+              id="hyp"
+            /><textarea
+              spellcheck="false"
+              id="editor"
+              aria-label="코드 고치기"
+              maxlength="18000"
+            ></textarea>
+            <div class="editorbar">
+              <button id="restore">원본 불러오기</button
+              ><button class="primary" id="try">▶ 수정한 코드 실행</button>
+            </div>
+          </div>
+          <div id="attempts" hidden></div>
+          <div id="notice" role="status"></div>
+        </section>
+        <section class="dialog">
+          <div class="row">
+            <span class="avatar" aria-hidden="true"
+              ><svg
+                width="21"
+                height="21"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+                stroke-width="1.8"
+              >
+                <path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5" /></svg></span
+            ><strong id="dialogTitle">혼자 탐구</strong>
+            <div class="grow"></div>
+            <button id="logBtn">문답 기록</button>
+          </div>
+          <div id="steps" aria-label="진행 순서"></div>
+          <div class="row meta"><b id="phase"></b><span id="origin"></span></div>
+          <button id="rubricSetup" hidden>읽기 10점 · 쓰기 20점</button>
+          <div id="topicBox">
+            <label for="topic">살펴볼 부분</label
+            ><select id="topic"></select>
+          </div>
+          <details id="teacher" hidden>
+            <summary>교사 질문 · 조건 바꾸기</summary>
+            <div id="suggestions"></div>
+            <button id="replan" hidden>조건·목표 다시 정하기</button>
+            <textarea
+              id="custom"
+              maxlength="500"
+              placeholder="이번에 물을 질문 하나를 입력하세요. 바뀐 질문은 기록에 남습니다."
+            ></textarea
+            ><button id="override">질문 바꾸기</button>
+          </details>
+          <div id="question" aria-live="polite"></div>
+          <div id="detail"></div>
+          <div id="experiment" hidden>
+            <label id="slideLabel" for="slider"></label><input type="range" id="slider" /><textarea
+              id="manualLine"
+              hidden
+              maxlength="500"
+              aria-label="새 코드 한 줄"
+            ></textarea>
+            <div class="choices" id="choices"></div>
+          </div>
+          <div id="evidence"></div>
+          <div id="helper" hidden>
+            <button id="hintBtn"></button>
+            <p id="clue" hidden></p>
+          </div>
+          <div id="answerArea">
+            <textarea
+              id="answer"
+              maxlength="1200"
+              placeholder="생각을 내 말로 설명해 보세요."
+              aria-label="내 답변"
+            ></textarea>
+            <div class="row response">
+              <button id="mic" hidden>● 말로 답하기</button><span id="count"></span>
+              <div class="grow"></div>
+              <button id="speak">질문 듣기</button>
+            </div>
+            <audio controls hidden id="audio"></audio>
+          </div>
+          <div id="msg" role="status"></div>
+          <button id="send" class="primary wide">답변 보내기　→</button
+          ><button class="wide" id="reflect" hidden>내 수정에 꼬리질문 받기</button
+          ><button id="extra" class="wide" hidden>새 조건으로 한 번 더 수정</button>
+          <div id="after" hidden>
+            <button class="primary wide" id="reviewBtn">근거별로 돌아보기</button>
+            <button class="wide" id="oral">이 작품으로 교사와 구술 시작</button>
+            <button class="wide" id="nextLevel" hidden>같은 학생 · 다음 레벨 도전</button
+            ><button class="wide" id="another">다른 부분 연습하기</button
+            ><button class="wide" id="save">문답 기록 내려받기</button>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <span>한 기기용 공개판 · 가상 자료로 연습하세요. 기록은 창을 닫기 전에 내려받으세요.
+<a href="https://github.com/greatsong/vpytest" target="_blank" rel="noopener">소스와 라이선스</a></span
+        ><button id="restart">처음부터</button><button id="clearSession">다음 학생</button>
+      </footer>
+    </main>
+    <dialog id="inputBox">
+      <form id="entry">
+        <div class="row">
+          <h2>VPyLab 작품 가져오기</h2>
+          <div class="grow"></div>
+          <button type="button" data-close>닫기</button>
+        </div>
+        <p>
+          VPyLab에서 내려받은 파일을 열거나 코드를 붙여 넣으세요. HTML은 코드만 가져옵니다. 출처를
+          확인하고 개인정보와 비밀값은 지워 주세요.
+        </p>
+        <div class="row">
+          <select id="owner" aria-label="코드 출처">
+            <option>학생 작성</option>
+            <option>교사 제시</option>
+            <option>공개 프로젝트</option></select
+          ><label class="upload"
+            >.py · .html 열기<input type="file" hidden id="file" accept=".py,.txt,.html,.htm"
+          /></label>
+        </div>
+        <textarea
+          id="input"
+          maxlength="18000"
+          spellcheck="false"
+          required
+          aria-label="기본 코드"
+          placeholder="여기에 VPyLab 코드를 붙여 넣으세요."
+        ></textarea>
+        <div id="inputMsg"></div>
+        <button type="button" id="current">현재 원본 가져오기</button>
+        <button type="button" id="blank">입력 지우기</button
+        ><button type="submit" class="primary wide">코드 확인하고 시작하기</button>
+      </form>
+    </dialog>
+    <dialog id="bankBox" aria-labelledby="libraryHeading">
+      <div class="row bankHeading">
+        <div>
+          <div class="lessonTag">VPyTest · 공개 문제 50</div>
+          <h2 id="libraryHeading">어떤 레벨에 도전할까요?</h2>
+        </div>
+        <div class="grow"></div>
+        <button id="handout">문제집 내려받기</button>
+        <button data-close aria-label="문제 은행 닫기" class="closeBank">×</button>
+      </div>
+      <div id="levelButtons" aria-label="도전 레벨"></div>
+      <div id="drawBox">
+        <button id="randomPractice" class="drawOption">
+          <span>랜덤 연습　→</span><small>무작위로 뽑은 한 문제를 점수 부담 없이 풀어 봐요.</small>
+        </button>
+        <button id="drawBtn" class="drawOption">
+          <span>교사 추첨　→</span><small>추첨한 작품으로 연습한 뒤 교사와 구술 평가를 진행해요.</small>
+        </button>
+      </div>
+      <div class="row policy">
+        <div>
+          <b id="drawLevel"></b>
+          <p id="drawInfo"></p>
+        </div>
+        <div class="grow"></div>
+        <label
+          >꼬리질문 안내
+          <select id="policy">
+            <option>유형만 공개</option>
+            <option>예시까지 공개</option>
+            <option>비공개</option>
+          </select></label
+        >
+      </div>
+      <div id="library"></div>
+    </dialog>
+    <dialog id="weightsBox">
+      <div class="row">
+        <h2>레벨 인정 기준</h2>
+        <div class="grow"></div>
+        <button data-close>닫기</button>
+      </div>
+      <p>
+        읽기는 최고 인정 레벨 × 2점, 쓰기는 최고 인정 레벨 × 4점입니다. 각 영역에서 확인한 가장 높은
+        레벨만 반영합니다.
+      </p>
+      <div id="scale"></div>
+      <p>
+        미관찰은 재확인할 항목입니다. 기기 오류나 시간이 부족했다면 0점으로 처리하지 마세요. 교사가 실제
+        근거를 검토하고 확정합니다.
+      </p>
+    </dialog>
+    <dialog id="planBox">
+      <div class="row">
+        <h2>교사 확인 · 구술 설계</h2>
+        <div class="grow"></div>
+        <button data-close>취소</button>
+      </div>
+      <div class="row planChoice">
+        <p id="planStatus" role="status"></p>
+        <button id="randomPlan" hidden>조건 무작위 선택</button>
+      </div>
+      <div id="planList"></div>
+      <label for="planFollow">꼬리질문</label><textarea id="planFollow" maxlength="400"></textarea>
+      <label for="planGoal">쓰기 목표</label><textarea id="planGoal" maxlength="500"></textarea>
+      <details>
+        <summary>실험할 한 줄과 목표 코드 확인·수정</summary>
+        <p id="planLineLabel"></p>
+        <textarea id="planLine" rows="2" spellcheck="false" aria-label="실험 한 줄"></textarea>
+        <textarea
+          id="planCode"
+          spellcheck="false"
+          maxlength="18000"
+          aria-label="교사가 확인할 목표 코드"
+        ></textarea>
+      </details>
+      <details id="oralAssist" hidden>
+        <summary>선택 사항 · 구술 평가 AI 제안</summary>
+        <p id="assistScope"></p>
+        <div class="row">
+          <button id="propose">AI 제안 받기</button><button id="planSkip" hidden>요청 취소</button>
+        </div>
+        <p id="proposalText" role="status"></p>
+        <button id="applyProposal" hidden>이 안과 꼬리질문을 편집란에 적용</button>
+      </details>
+      <label id="voiceOption" class="check" hidden
+        ><input id="allowVoice" type="checkbox" />이번 구술에서 로컬 AI 음성 받아쓰기 허용</label
+      >
+      <div id="guardOptions" hidden>
+        <label class="check"><input id="secureExam" type="checkbox" checked />Chrome 평가 모드</label>
+        <p>
+          복사·잘라내기·붙여넣기·끌어놓기를 제한합니다. 전체 화면 종료나 창 이탈을 감지하면 기록하고
+          교사가 재개할 때까지 일시 정지합니다.
+        </p>
+      </div>
+      <label id="fallbackOption" class="check" hidden
+        ><input type="checkbox" id="windowed" />교사가 창 모드 허용 · 복사 제한과 탭·창 이탈 감지
+        유지</label
+      >
+      <p id="planNotice"></p>
+      <button id="planConfirm" class="primary wide">교사가 확정하고 구술 시작</button>
+    </dialog>
+    <dialog id="reviewBox" aria-labelledby="reviewHeading">
+      <div class="row">
+        <h2 id="reviewHeading">생각의 변화</h2>
+        <div class="grow"></div>
+        <button data-close>닫기</button>
+      </div>
+      <p id="reviewIntro"></p>
+      <div class="tally" id="tally" role="status"></div>
+      <details id="receivedEvidence" hidden>
+        <summary>원본 코드 · 전체 문답 · 화면 이탈 기록</summary>
+        <pre id="receivedText"></pre>
+      </details>
+      <div id="reviewCards"></div>
+      <div id="feedbackBox">
+        <label for="feedback">학생에게 전할 피드백</label>
+        <textarea
+          id="feedback"
+          maxlength="1200"
+          placeholder="확인한 근거 한 가지와 다음에 시도할 방법을 적어 주세요."
+        ></textarea>
+        <input
+          hidden
+          id="revisionReason"
+          maxlength="300"
+          aria-label="점수 정정 사유"
+          placeholder="확정 후 변경 사유를 입력하세요."
+        />
+        <button class="primary wide" id="confirmReview">교사 판단과 피드백 확정</button>
+        <p id="reviewNote" role="status"></p>
+      </div>
+      <div class="row reportTools">
+        <button id="textReport">전체 기록 .txt</button><button id="jsonReport">전체 기록 .json</button
+        ><button id="studentReport">학생용 피드백</button>
+      </div>
+    </dialog>
+    <dialog id="pausedBox" aria-labelledby="pausedTitle">
+      <h2 id="pausedTitle">평가를 잠시 멈췄습니다</h2>
+      <p id="pauseReason"></p>
+      <p>
+        작성 중인 답변은 이 창에 남아 있습니다. 창을 닫거나 새로고침하지 마세요. 교사에게 상황을 알려
+        주세요.
+      </p>
+      <label for="resumePin">교사 승인 번호</label
+      ><input id="resumePin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" />
+      <label id="resumeOption" class="check" hidden
+        ><input type="checkbox" id="resumeWindowed" />교사가 창 모드 허용 · 복사 제한과 이탈 감지
+        유지</label
+      >
+      <p id="resumeNotice" role="status"></p>
+      <button id="resumeExam" class="primary wide">전체 화면으로 돌아가기</button>
+    </dialog>
+    <dialog id="popup">
+      <div class="row">
+        <h2 id="popTitle"></h2>
+        <div class="grow"></div>
+        <button data-close>닫기</button>
+      </div>
+      <div id="content"></div>
+      <button id="export" class="wide" hidden>문답 기록 내려받기</button>
+    </dialog>
+  </body>
+</html>

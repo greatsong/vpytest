@@ -7,12 +7,12 @@
 <meta name="description" content="VPyTest에서 파이썬 코드를 읽고 3D 실행 결과를 예측하세요. 5개 레벨의 공개 문제 50개와 교사 구술, 채점을 지원합니다.">
 <link rel="icon" type="image/png" href="./planet.png"><title>VPyTest · VPyLab 사고력 평가</title>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <link rel="stylesheet" href="./style.css?v=4" />
-    <script defer src="./questions.js?v=4"></script>
-    <script defer src="./public.js?v=5"></script>
+    <link rel="stylesheet" href="./style.css?v=7" />
+    <script defer src="./questions.js?v=7"></script>
+    <script defer src="./public.js?v=7"></script>
     <script defer src="./guard.js"></script>
-    <script defer src="./studio.js?v=4"></script>
-    <script defer src="./app.js?v=4"></script>
+    <script defer src="./studio.js?v=7"></script>
+    <script defer src="./app.js?v=7"></script>
   </head>
   <body>
     <header>
@@ -66,8 +66,7 @@
             <strong>실행 결과</strong>
             <div class="tabs" id="versions">
               <button data-version="0">원본</button><button data-version="1" hidden>실험</button
-              ><button data-version="2" hidden>내 수정</button
-              ><button data-version="3" hidden>목표</button>
+              ><button data-version="2" hidden>내 수정</button><button data-version="3" hidden>목표</button>
             </div>
             <div class="grow"></div>
             <button id="halt" hidden>정지</button><span id="status" role="status">준비 중</span
@@ -76,8 +75,7 @@
           <div class="stage" id="stage"></div>
           <div id="measures" hidden></div>
           <div class="bar codebar">
-            <strong id="codeTitle">원본 코드</strong
-            ><small id="marker">줄을 누르면 근거로 표시됩니다.</small>
+            <strong id="codeTitle">원본 코드</strong><small id="marker">줄을 누르면 근거로 표시됩니다.</small>
             <div class="grow"></div>
             <button id="copy">복사</button>
           </div>
@@ -89,12 +87,7 @@
               placeholder="실행 전 예상 또는 오류를 고칠 방법 (선택)"
               aria-label="수정할 때 세운 가설"
               id="hyp"
-            /><textarea
-              spellcheck="false"
-              id="editor"
-              aria-label="코드 고치기"
-              maxlength="18000"
-            ></textarea>
+            /><textarea spellcheck="false" id="editor" aria-label="코드 고치기" maxlength="18000"></textarea>
             <div class="editorbar">
               <button id="restore">원본 불러오기</button
               ><button class="primary" id="try">▶ 수정한 코드 실행</button>
@@ -153,6 +146,10 @@
               maxlength="500"
               aria-label="새 코드 한 줄"
             ></textarea>
+            <div id="drawPrediction" hidden>
+              <label class="check"><input type="checkbox" id="useBoard" />화이트보드에 먼저 그리기</label>
+              <p id="boardTask" hidden></p>
+            </div>
             <div class="choices" id="choices"></div>
           </div>
           <div id="evidence"></div>
@@ -161,12 +158,24 @@
             <p id="clue" hidden></p>
           </div>
           <div id="answerArea">
+            <label id="spokenOption" class="check" hidden
+              ><input type="checkbox" id="inPerson" />직접 설명했어요 · 글은 선택</label
+            >
             <textarea
               id="answer"
               maxlength="1200"
               placeholder="생각을 내 말로 설명해 보세요."
               aria-label="내 답변"
             ></textarea>
+            <div id="proofBox" hidden>
+              <label for="proof">검증 기록 · 말로 설명해도 좋아요</label>
+              <textarea
+                id="proof"
+                rows="2"
+                maxlength="600"
+                placeholder="내가 고른 입력, 예상과 실제 결과, 그 차이를 만든 코드"
+              ></textarea>
+            </div>
             <div class="row response">
               <button id="mic" hidden>● 말로 답하기</button><span id="count"></span>
               <div class="grow"></div>
@@ -201,8 +210,8 @@
           <button type="button" data-close>닫기</button>
         </div>
         <p>
-          VPyLab에서 내려받은 파일을 열거나 코드를 붙여 넣으세요. HTML은 코드만 가져옵니다. 출처를
-          확인하고 개인정보와 비밀값은 지워 주세요.
+          VPyLab에서 내려받은 파일을 열거나 코드를 붙여 넣으세요. HTML은 코드만 가져옵니다. 출처를 확인하고
+          개인정보와 비밀값은 지워 주세요.
         </p>
         <div class="row">
           <select id="owner" aria-label="코드 출처">
@@ -270,8 +279,8 @@
         <button data-close>닫기</button>
       </div>
       <p>
-        읽기는 최고 인정 레벨 × 2점, 쓰기는 최고 인정 레벨 × 4점입니다. 각 영역에서 확인한 가장 높은
-        레벨만 반영합니다.
+        읽기는 최고 인정 레벨 × 2점, 쓰기는 최고 인정 레벨 × 4점입니다. 각 영역에서 확인한 가장 높은 레벨만
+        반영합니다.
       </p>
       <div id="scale"></div>
       <p>
@@ -291,7 +300,7 @@
       </div>
       <div id="planList"></div>
       <section id="probePicker" hidden>
-        <h3>첫 설명 다음에 물어볼 질문</h3>
+        <h3 id="pickerTitle">첫 설명 다음에 물어볼 질문</h3>
         <div class="row" id="probeModes">
           <button id="probeDirect">직접 선택</button><button id="probeDraw">학생 앞에서 추첨</button>
         </div>
@@ -315,6 +324,10 @@
       <div id="probeEdit">
         <label for="planFollow">꼬리질문 · 직접 수정 가능</label
         ><textarea id="planFollow" maxlength="400"></textarea>
+      </div>
+      <div id="transferEdit" hidden>
+        <label for="planTransfer">② 적용 · 조건 변경, 오류 찾기, 다른 상황</label>
+        <textarea id="planTransfer" maxlength="400"></textarea>
       </div>
       <small id="probeLimit"></small>
       <label for="planGoal">쓰기 목표</label><textarea id="planGoal" maxlength="500"></textarea>
@@ -344,14 +357,20 @@
       <div id="guardOptions" hidden>
         <label class="check"><input id="secureExam" type="checkbox" checked />Chrome 평가 모드</label>
         <p>
-          복사·잘라내기·붙여넣기·끌어놓기를 제한합니다. 전체 화면 종료나 창 이탈을 감지하면 기록하고
-          교사가 재개할 때까지 일시 정지합니다.
+          복사·잘라내기·붙여넣기·끌어놓기를 제한합니다. 전체 화면 종료나 창 이탈을 감지하면 기록하고 교사가
+          재개할 때까지 일시 정지합니다.
         </p>
       </div>
       <label id="fallbackOption" class="check" hidden
-        ><input type="checkbox" id="windowed" />교사가 창 모드 허용 · 복사 제한과 탭·창 이탈 감지
-        유지</label
+        ><input type="checkbox" id="windowed" />교사가 창 모드 허용 · 복사 제한과 탭·창 이탈 감지 유지</label
       >
+      <div id="boardSetting" hidden>
+        <label class="check"><input id="planBoard" type="checkbox" />예측은 실물 화이트보드로 받기</label>
+        <p>
+          보기를 가리고 바뀔 장면을 먼저 그리게 합니다. 그림의 근거를 들은 뒤 실행하세요. 사진이 필요하면
+          교사가 별도로 보관합니다.
+        </p>
+      </div>
       <p id="planNotice"></p>
       <button id="planConfirm" class="primary wide">교사가 확정하고 구술 시작</button>
     </dialog>
@@ -374,6 +393,27 @@
         <summary>원본 코드 · 전체 문답 · 화면 이탈 기록</summary>
         <pre id="receivedText"></pre>
       </details>
+      <section id="pairReview" hidden></section>
+      <section id="fieldReview" hidden>
+        <h3>현장에서 확인한 근거</h3>
+        <p id="fieldSummary"></p>
+        <label for="drawingNote">화이트보드 · 실행 전 그림과 수정한 표시</label
+        ><textarea
+          id="drawingNote"
+          maxlength="500"
+          placeholder="학생이 그린 위치, 값, 순서와 실행 후 고친 부분"
+        ></textarea>
+        <label for="oralNote">구술 · 학생이 짚은 코드와 설명</label
+        ><textarea
+          id="oralNote"
+          maxlength="500"
+          placeholder="그림과 코드의 어떤 부분을 어떻게 연결했나요?"
+        ></textarea>
+        <small
+          >그림 솜씨와 말의 길이는 평가하지 않습니다. 필요할 때만 교사가 사진을 별도로 보관하세요. 현장 메모는
+          학생용 피드백에 포함되지 않습니다.</small
+        >
+      </section>
       <div id="reviewCards"></div>
       <div id="feedbackBox">
         <label for="feedback">학생에게 전할 피드백</label>
@@ -401,14 +441,12 @@
       <h2 id="pausedTitle">평가를 잠시 멈췄습니다</h2>
       <p id="pauseReason"></p>
       <p>
-        작성 중인 답변은 이 창에 남아 있습니다. 창을 닫거나 새로고침하지 마세요. 교사에게 상황을 알려
-        주세요.
+        작성 중인 답변은 이 창에 남아 있습니다. 창을 닫거나 새로고침하지 마세요. 교사에게 상황을 알려 주세요.
       </p>
       <label for="resumePin">교사 승인 번호</label
       ><input id="resumePin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" />
       <label id="resumeOption" class="check" hidden
-        ><input type="checkbox" id="resumeWindowed" />교사가 창 모드 허용 · 복사 제한과 이탈 감지
-        유지</label
+        ><input type="checkbox" id="resumeWindowed" />교사가 창 모드 허용 · 복사 제한과 이탈 감지 유지</label
       >
       <p id="resumeNotice" role="status"></p>
       <button id="resumeExam" class="primary wide">전체 화면으로 돌아가기</button>

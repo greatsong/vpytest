@@ -65,7 +65,7 @@ function record() {
         : $('topic').selectedOptions[0]?.text || '자유 탐구'),
   ];
   if (examples[sample]?.path) lines.push('출처  vpylab/vpylab @ b18662e / ' + examples[sample].path);
-  for (const [i, t] of turns.entries()) {
+  for (const [i, t] of turns.flatMap((t) => (t.second ? [t, t.second] : [t])).entries()) {
     lines.push(
       '\n' + (i + 1) + '. ' + t.label + '   ' + t.at,
       '질문  ' + t.q,
@@ -74,6 +74,9 @@ function record() {
     );
     if (t.line) lines.push('선택한 원본 ' + t.line + '줄  ' + lineAt(t.line));
     if (t.run) lines.push('직접 수정 ' + t.run + '회차에 대한 설명');
+    if (t.boardTask) lines.push('화이트보드 과제　' + t.boardTask);
+    if (t.inPerson) lines.push('응답 방식　' + (t.board ? '화이트보드와 구술' : '현장 구술'));
+    if (t.proof) lines.push('검증 기록  ' + t.proof);
     if (t.choice) lines.push('예측 선택  ' + t.choice, '실험 코드  ' + t.after);
     lines.push('답변  ' + t.a + (t.spoken ? '  (음성 입력 후 확인)' : ''));
   }
@@ -103,18 +106,12 @@ function record() {
 function confirmLoss() {
   return (
     !lock &&
-    (!(
-      turns.length ||
-      runs.length ||
-      $('answer').value ||
-      ($('editor').value !== latest() && phase === 4)
-    ) ||
+    (!(turns.length || runs.length || $('answer').value || ($('editor').value !== latest() && phase === 4)) ||
       confirm('현재 문답과 수정 기록을 지우고 새로 시작할까요?'))
   );
 }
 function download() {
-  if (!confirm('원본 코드, 수정 이력과 답변이 파일에 포함됩니다. 이름과 개인정보를 확인하셨나요?'))
-    return;
+  if (!confirm('원본 코드, 수정 이력과 답변이 파일에 포함됩니다. 이름과 개인정보를 확인하셨나요?')) return;
   const a = el('a');
   a.href = URL.createObjectURL(new Blob([record()], { type: 'text/plain;charset=utf-8' }));
   a.download = 'VPyTest-' + Date.now() + '.txt';
@@ -264,11 +261,7 @@ function draw() {
     const j = +b.dataset.version;
     b.classList.toggle('on', j === version);
     b.hidden =
-      j === 1
-        ? phase < 3 || !item
-        : j === 3
-          ? phase < 4 || !target
-          : j === 2 && !runs.length && phase < 4;
+      j === 1 ? phase < 3 || !item : j === 3 ? phase < 4 || !target : j === 2 && !runs.length && phase < 4;
   }
   show('copy', !guard.active);
   const edit = phase === 4 && version === 2;
@@ -291,19 +284,17 @@ function draw() {
     if (!goal && !session.probe)
       $('detail').textContent =
         session.q && !session.plan
-          ? '실행하고 목표와 비교하세요. 한 번 더 확인할 과제 · ' + session.q.verify
-          : '수정한 부분이 목표에 어떤 영향을 주었나요? 다른 입력에서도 확인하세요.';
+          ? session.q.practiceChallenge
+          : session.q?.level === 1
+            ? session.q.challenge
+            : '수정한 부분이 목표에 어떤 영향을 주었나요? 다른 입력에서도 확인하세요.';
     return;
   }
   if (version === 3 && phase !== 5) {
     $('marker').textContent = '제출한 뒤 예시 코드를 볼 수 있어요.';
     show('copy', false);
     $('code').replaceChildren(
-      el(
-        'div',
-        '장면의 차이를 찾아보세요. 위의 ‘내 수정’을 누르면 편집하던 코드로 돌아갑니다.',
-        'covered',
-      ),
+      el('div', '장면의 차이를 찾아보세요. 위의 ‘내 수정’을 누르면 편집하던 코드로 돌아갑니다.', 'covered'),
     );
     return;
   }
@@ -367,9 +358,7 @@ function importedChallenge() {
     .map((s, i) => (i === item.n - 1 ? line : s))
     .join('\n');
   targetTask =
-    '원본에서 ' +
-    item.kind +
-    ' 부분만 바꿔 목표 결과에 가깝게 만들어 보세요. 무엇을 기준으로 비교했나요?';
+    '원본에서 ' + item.kind + ' 부분만 바꿔 목표 결과에 가깝게 만들어 보세요. 무엇을 기준으로 비교했나요?';
 }
 function initExperiment() {
   choice = '';
@@ -380,9 +369,7 @@ function initExperiment() {
       색깔: ['색이 달라짐', '그대로', '다른 변화'],
       크기: ['커짐', '작아짐', '그대로'],
       소리:
-        item?.concept === '지속 시간'
-          ? ['길어짐', '짧아짐', '같은 길이']
-          : ['높아짐', '낮아짐', '같은 높이'],
+        item?.concept === '지속 시간' ? ['길어짐', '짧아짐', '같은 길이'] : ['높아짐', '낮아짐', '같은 높이'],
       '운동 속도': ['빨라짐', '느려짐', '그대로'],
       위치: ['양의 방향', '음의 방향', '같은 위치'],
       운동: ['방향이 바뀜', '이동 거리만 바뀜', '변화 없음'],
@@ -415,6 +402,7 @@ function initExperiment() {
       ? item.n + '줄 · 원본\n' + lineAt(item.n).trim() + '\n\n바꿀 내용\n' + change.trim()
       : '바꾸려는 줄과 값을 답변에 직접 적어 주세요.';
     choice = '';
+    $('inPerson').checked = false;
     for (const b of $('choices').children) b.classList.remove('selected');
   }
   if (numeric) {
@@ -482,7 +470,9 @@ function render() {
   if (phase === 0) {
     promptFor(opening(), owner);
     $('detail').textContent =
-      '장면에서 확인한 것과 그렇게 생각한 이유를 말해 주세요. 원본에서 근거로 삼은 줄을 누르세요.';
+      session.q?.level === 1
+        ? '답을 찾은 줄을 누르세요. 한 단어로 답해도 좋아요.'
+        : '장면에서 확인한 것과 그렇게 생각한 이유를 말해 주세요. 원본에서 근거로 삼은 줄을 누르세요.';
   } else if (phase === 1) {
     promptFor(follow(item, turns[0]));
     $('detail').textContent = '처음 설명　' + turns[0].a;
@@ -494,15 +484,18 @@ function render() {
         : '코드 한 곳을 정해 값을 바꾸면 어떤 결과가 나올까요?',
     );
     initExperiment();
-    msg('방향과 변화의 정도를 예상하고 근거를 적으세요. 제출한 예측은 고정됩니다.');
+    msg(
+      session.q?.level === 1
+        ? '예상한 결과를 하나 고르세요. 짧은 말을 덧붙여도 좋아요.'
+        : '방향과 변화의 정도를 예상하고 근거를 적으세요. 제출한 예측은 고정됩니다.',
+    );
   } else if (phase === 3) {
     promptFor('예상과 실제로 확인한 결과는 어디가 같거나 달랐나요?');
     const t = turns.at(-1);
     $('detail').textContent =
       '내 예측 · ' +
       t.choice +
-      '\n' +
-      t.a +
+      (t.a === t.choice ? '' : '\n' + t.a) +
       '\n\n' +
       (item
         ? '원본과 실험을 번갈아 보며 근거를 찾아보세요.'
@@ -532,14 +525,14 @@ function render() {
       turns.at(-1).a;
   }
   show('mic', canDictate());
-  show(
-    'speak',
-    !!window.speechSynthesis?.getVoices().some((v) => v.lang.startsWith('ko') && v.localService),
-  );
+  show('speak', !!window.speechSynthesis?.getVoices().some((v) => v.lang.startsWith('ko') && v.localService));
   $('mode').disabled = phase !== 0 || !!session.q || !!session.plan;
   $('answer').placeholder =
     phase === 4 ? '어디를 바꾸었고, 어떻게 확인했나요?' : '생각을 내 말로 설명해 보세요.';
+  show('proofBox', phase === 4 && session.q?.level >= 4);
+  $('proof').value = '';
   studioPhase();
+  setupFieldResponse();
   draw();
   evidence();
 }
@@ -608,15 +601,74 @@ function busy(flag) {
   $('answer').disabled = flag;
   $('mode').disabled = flag || phase !== 0 || !!session?.q || !!session?.plan;
 }
+function setupFieldResponse() {
+  const hasBoard = !!session.q && phase === 2;
+  $('inPerson').checked = false;
+  show('spokenOption', !!session.q && phase < 5);
+  show('drawPrediction', hasBoard);
+  show('choices', true);
+  if (phase === 3 && turns[2]?.board) {
+    const observation = prompt;
+    promptFor(
+      '그림과 실행 결과를 나란히 보세요. 맞은 곳과 고칠 곳을 짚고, 그 차이를 만든 줄을 말해 보세요.',
+      '화이트보드 · 실행 후 설명',
+    );
+    $('detail').textContent += '\n처음 그린 내용은 지우지 말고 다른 색으로 고쳐 보세요.\n' + observation;
+  }
+  if (!hasBoard) return;
+  const input = $('useBoard');
+  input.checked = !!session.plan?.board;
+  input.disabled = input.checked;
+  const base = prompt,
+    focusText = $('skillFocus').textContent,
+    placeholder = $('answer').placeholder;
+  const update = () => {
+    const draw = input.checked;
+    $('inPerson').checked = false;
+    show('choices', !draw);
+    $('skillFocus').textContent = draw ? '바꾸는 줄과 그림을 번갈아 짚어 보세요.' : focusText;
+    show('boardTask', draw);
+    choice = '';
+    for (const b of $('choices').children) b.classList.remove('selected');
+    $('boardTask').textContent =
+      (!session.plan || session.plan.usePreset ? session.q.board : '') ||
+      '결과의 모양이나 시간 순서를 그리고 근거가 되는 줄에서 그림까지 화살표로 이으세요.';
+    $('answer').placeholder = draw ? '내가 그린 결과와 근거가 되는 줄을 적거나 말하세요.' : placeholder;
+    promptFor(
+      draw ? '아래 한 줄을 바꾸면 어떤 결과가 나올까요? 실행하기 전에 화이트보드에 그려 보세요.' : base,
+      draw ? '화이트보드 · 예측' : '기본 질문',
+    );
+    msg(
+      draw
+        ? '그림을 짚어 설명한 뒤 예측을 제출하세요. 필요한 사진은 교사가 별도로 남깁니다.'
+        : '보기에서 예측을 선택하세요.',
+    );
+  };
+  input.onchange = update;
+  if (input.checked) update();
+}
 async function send(extra = false) {
-  const a = $('answer').value.trim();
+  const board = !!session.q && phase === 2 && $('useBoard').checked;
+  const inPerson = !!session.q && $('inPerson').checked;
+  if (board) choice = '화이트보드 예측';
+  const a =
+    $('answer').value.trim() ||
+    (inPerson ? (board ? '실물 화이트보드에 그리고 말로 설명함' : '현장에서 말로 설명함') : '') ||
+    (!board && session.q?.level === 1 && phase === 2 && choice !== '직접 설명' ? choice : '');
   if (lock || guard.paused || $('drawReveal').open) return;
   if (phase === 0 && session.plan?.selection?.draw && session.plan.selection.sound) primeSound();
   if (phase === 0 && $('status').textContent === '눌러서 재생')
     return msg('장면을 눌러 소리와 함께 실행하세요.');
-  if (!a) return msg('생각을 한 문장으로 적거나 말로 답해 주세요.');
-  if (phase === 0 && ['정지됨'].includes($('status').textContent))
-    return msg('장면을 다시 실행해 주세요.');
+  if (!a && board) return msg('그림의 근거를 적거나, 직접 설명한 뒤 확인란을 선택하세요.');
+  if (!a)
+    return msg(
+      session.q?.level === 1
+        ? phase === 2
+          ? '예측을 하나 골라 주세요.'
+          : '한 단어나 짧은 말도 좋아요.'
+        : '생각을 한 문장으로 적거나 말로 답해 주세요.',
+    );
+  if (phase === 0 && ['정지됨'].includes($('status').textContent)) return msg('장면을 다시 실행해 주세요.');
   if (phase === 0 && (!selected || !lineAt(selected).trim()))
     return msg('근거로 생각한 원본 코드 한 줄을 눌러 주세요.');
   if (phase === 2 && !session.q && !session.plan && item?.manual && !valid(changed()))
@@ -632,8 +684,7 @@ async function send(extra = false) {
     return msg('원본과 다른 값을 정하고 예측 선택지를 눌러 주세요.');
   if (phase === 3 && !observed)
     return msg('실험 탭을 눌러 결과를 먼저 확인하세요. 소리는 장면을 눌러 시작합니다.');
-  if (phase === 4 && $('status').textContent === '정지됨')
-    return msg('수정한 코드를 다시 실행해 주세요.');
+  if (phase === 4 && $('status').textContent === '정지됨') return msg('수정한 코드를 다시 실행해 주세요.');
   if (phase === 4 && version !== 2) return msg('위의 내 수정을 눌러 코드를 고치고 실행하세요.');
   if (phase === 4 && ['준비 중', '실행 중'].includes($('status').textContent))
     return msg('실행 결과를 확인한 다음 제출하세요.');
@@ -657,9 +708,13 @@ async function send(extra = false) {
     method,
     changes: overrides.slice(),
     spoken: !!clipURL,
+    board,
+    inPerson,
+    fieldOnly: inPerson && !$('answer').value.trim(),
   };
   if (phase === 2) {
     Object.assign(t, { choice, after: change, line: item.n });
+    if (board) t.boardTask = $('boardTask').textContent;
     eventLog('예측 고정', item.n + '줄 ' + change + ' · ' + choice);
   }
   if (phase === 3) t.measurement = measureText(session.snapshots[0], session.snapshots[1]);
@@ -667,8 +722,22 @@ async function send(extra = false) {
     session.probes.push({ ...session.probe, a });
     session.probe = null;
   }
-  if (phase === 4) t.run = runs.length;
-  turns.push(t);
+  if (phase === 4) {
+    t.run = runs.length;
+    if (!$('proofBox').hidden && $('proof').value.trim()) t.proof = $('proof').value.trim();
+  }
+  if (phase === 1 && session.plan?.second) {
+    if (turns.length === 1) {
+      t.label += ' · 근거';
+      turns.push(t);
+      selected = 0;
+      render();
+      if (matchMedia('(max-width:760px)').matches) document.querySelector('.dialog').scrollIntoView();
+      return;
+    }
+    t.label += ' · 적용';
+    turns[1].second = t;
+  } else turns.push(t);
   selected = 0;
   if (extra) {
     goal = session.q
@@ -764,9 +833,7 @@ $('file').onchange = async () => {
     if (file.size > 16000000) throw Error();
     let code = await file.text();
     if (/\.html?$/i.test(file.name)) {
-      const match = code.match(
-        /const code = decodeURIComponent\(escape\(atob\('([A-Za-z0-9+/=]+)'\)\)\);/,
-      );
+      const match = code.match(/const code = decodeURIComponent\(escape\(atob\('([A-Za-z0-9+/=]+)'\)\)\);/);
       if (!match || match[1].length > 96000) throw Error();
       code = new TextDecoder('utf-8', { fatal: true }).decode(
         Uint8Array.from(atob(match[1]), (c) => c.charCodeAt(0)),
@@ -776,8 +843,7 @@ $('file').onchange = async () => {
     if (!valid(code)) throw Error();
     $('input').value = code;
   } catch {
-    $('inputMsg').textContent =
-      '파일을 확인해 주세요. 코드만 복사해도 됩니다. 최대 18,000자, 500줄입니다.';
+    $('inputMsg').textContent = '파일을 확인해 주세요. 코드만 복사해도 됩니다. 최대 18,000자, 500줄입니다.';
   }
 };
 $('current').onclick = () => {
@@ -826,7 +892,7 @@ $('resetView').onclick = openEngine;
 $('send').onclick = () => send();
 $('extra').onclick = () => send(true);
 $('override').onclick = () => {
-  if (phase === 1 && session.plan) return;
+  if (session.plan && (phase === 1 || (room.student && session.draw))) return;
   const s = $('custom').value.trim();
   if (!s) return msg('교사가 바꿀 질문을 입력하세요.');
   overrides.push(prompt);
@@ -855,10 +921,7 @@ $('try').onclick = () => {
   $('marker').textContent = '직접 수정 ' + runs.length + '회차';
   const prior = runs.at(-2)?.code || source;
   const info = el('details');
-  info.append(
-    el('summary', '시도 ' + runs.length + ' · 변경한 코드 보기'),
-    el('pre', diffs(prior, code)),
-  );
+  info.append(el('summary', '시도 ' + runs.length + ' · 변경한 코드 보기'), el('pre', diffs(prior, code)));
   $('attempts').prepend(info);
   show('attempts', true);
 };
@@ -946,7 +1009,7 @@ $('answer').oninput = () => ($('count').textContent = $('answer').value.length +
 $('info').onclick = () =>
   pop(
     'VPyTest · VPyLab 사고력 평가',
-    '공개 문제 50에서 레벨을 정하고 교사가 추첨하세요. 연습 뒤 교사가 조건과 목표를 확인하고 구술합니다. 교사 추첨으로 시작한 구술만 점수에 반영합니다. 다음 학생으로 넘어가기 전 기록을 내려받으세요.\n\n작품은 VPyLab에서 만들고 여기로 가져옵니다. 이곳에서 고쳐도 원작은 그대로입니다.\n\n① 원본의 근거가 되는 줄을 누르고 장면을 설명하세요.\n② 꼬리질문에 답하세요. 연습에서는 정해진 질문을 사용합니다.\n③ 바꿀 값을 정하고 결과를 예측하세요.\n④ 원본과 실험을 오가며 설명을 보완하세요.\n⑤ 직접 코드를 바꾸고 다시 실행하세요. 오류가 나면 원인과 해결 방법을 기록하세요.\n\n교사가 조건과 질문을 직접 정합니다. 웹 공개판은 한 기기에서 진행합니다. 교실 제출과 AI 제안은 교사용 로컬 실행판에서 이용하세요. 자동 채점은 하지 않습니다. 질문 후보가 실제 작품에 맞는지 확인해 주세요.\n\n교사가 함께 사용하는 연습용입니다. 문제와 구술 후보가 공개되어 있습니다. 공개 예제나 가상 자료만 사용하세요. 선택한 코드와 답변은 현재 브라우저에서 처리합니다. 새로 고침하면 이력이 사라집니다. 필요한 기록은 먼저 내려받으세요.',
+    '공개 문제 50에서 레벨을 정하고 교사가 추첨하세요. 연습 뒤 교사가 조건과 목표를 확인하고 구술합니다. 교사 추첨으로 시작한 구술만 점수에 반영합니다. 다음 학생으로 넘어가기 전 기록을 내려받으세요.\n\n작품은 VPyLab에서 만들고 여기로 가져옵니다. 이곳에서 고쳐도 원작은 그대로입니다.\n\n① 원본의 근거가 되는 줄을 누르고 장면을 설명하세요.\n② 교사 추첨 구술에서는 원본의 근거와 새 조건에 대한 적용을 한 질문씩 답합니다. 자유 연습에서는 질문 하나로 시작합니다.\n③ 바꿀 값을 정하고 결과를 예측하세요.\n④ 원본과 실험을 오가며 설명을 보완하세요.\n⑤ 직접 코드를 바꾸고 다시 실행하세요. 오류가 나면 원인과 해결 방법을 기록하세요.\n\n교사가 조건과 질문을 직접 정합니다. 웹 공개판은 한 기기에서 진행합니다. 교실 제출과 AI 제안은 교사용 로컬 실행판에서 이용하세요. 자동 채점은 하지 않습니다. 질문 후보가 실제 작품에 맞는지 확인해 주세요.\n\n교사가 함께 사용하는 연습용입니다. 문제와 구술 후보가 공개되어 있습니다. 공개 예제나 가상 자료만 사용하세요. 선택한 코드와 답변은 현재 브라우저에서 처리합니다. 새로 고침하면 이력이 사라집니다. 필요한 기록은 먼저 내려받으세요.',
   );
 async function boot() {
   const config = await openPublicBank();

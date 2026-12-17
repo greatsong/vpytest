@@ -1892,3 +1892,113 @@ dialog::backdrop {
     transform: none;
   }
 }
+
+#pairReview {
+  margin: 18px 0;
+  padding: 18px;
+  background: #f1f5fc;
+  border-radius: 18px;
+  color: #243955;
+}
+#pairReview h3,
+#pairReview p {
+  margin: 6px 0 12px;
+}
+#pairResult {
+  color: #23468b;
+  padding: 6px 12px;
+  background: white;
+  border-radius: 14px;
+  font-size: 14px;
+}
+.pairCards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.pairCards article {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.62;
+  border: 1px solid #dae3f1;
+  padding: 16px;
+  border-radius: 14px;
+  background: white;
+  display: flex;
+  flex-direction: column;
+}
+.pairCards b {
+  color: #2454b2;
+}
+.pairCards article + article b {
+  color: #087768;
+}
+.pairCards pre {
+  white-space: pre-wrap;
+  font: inherit;
+  background: #f5f8fb;
+  border-left: 3px solid #78a0d3;
+  padding: 10px;
+  margin: 0 0 10px;
+}
+.pairCards details {
+  margin: auto 0 10px;
+  font-size: 14px;
+}
+.pairCards summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.pairCards select,
+.pairCards textarea {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 6px;
+  font-size: 15px;
+}
+.pairCards textarea {
+  height: 64px;
+}
+#transferEdit textarea {
+  width: 100%;
+  min-height: 78px;
+}
+@media (max-width: 760px) {
+  .pairCards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #pairReview {
+    padding: 12px;
+  }
+}
+#boardSetting,
+#fieldReview,
+#drawPrediction {
+  background: #eaf8f4;
+  color: #155044;
+  border-radius: 14px;
+  padding: 13px 16px;
+  margin: 12px 0;
+  line-height: 1.6;
+}
+#drawPrediction p,
+#boardSetting p {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+#fieldReview textarea {
+  min-height: 66px;
+  width: 100%;
+  margin: 6px 0 12px;
+}
+#fieldReview h3 {
+  margin: 0;
+}
+#spokenOption {
+  margin: 10px 0;
+  font-size: 14px;
+}
+#useBoard:disabled {
+  opacity: 1;
+}
